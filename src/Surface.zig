@@ -2700,9 +2700,12 @@ pub fn keyCallback(
         // We only refresh links if
         // 1. mouse reporting is off
         // OR
-        // 2. mouse reporting is on and we are not reporting shift to the terminal
+        // 2. mouse reporting is on and we either:
+        //    a) the required link modifier (ctrl/super) is pressed, or
+        //    b) shift is pressed and shift is not being reported to the terminal
         if (self.io.terminal.flags.mouse_event == .none or
-            (self.mouse.mods.shift and !self.mouseShiftCapture(false)))
+            (self.mouse.mods.ctrlOrSuper() or
+                (self.mouse.mods.shift and !self.mouseShiftCapture(false))))
         {
             // Refresh our link state
             const pos = self.rt_surface.getCursorPos() catch break :mouse_mods;
@@ -2716,8 +2719,11 @@ pub fn keyCallback(
                 log.warn("failed to refresh links err={}", .{err});
                 break :mouse_mods;
             };
-        } else if (self.io.terminal.flags.mouse_event != .none and !self.mouse.mods.shift) {
-            // If we have mouse reports on and we don't have shift pressed, we reset state
+        } else if (self.io.terminal.flags.mouse_event != .none and
+            !(self.mouse.mods.ctrlOrSuper() or self.mouse.mods.shift))
+        {
+            // If we have mouse reports on and we don't have any link-hover modifier pressed,
+            // we reset state.
             _ = try self.rt_app.performAction(
                 .{ .surface = self },
                 .mouse_shape,
@@ -4586,12 +4592,15 @@ pub fn cursorPosCallback(
     // AND
     // 1. mouse reporting is off
     // OR
-    // 2. mouse reporting is on and we are not reporting shift to the terminal
+    // 2. mouse reporting is on and we either:
+    //    a) the required link modifier (ctrl/super) is pressed, or
+    //    b) shift is pressed and shift is not being reported to the terminal
     if ((over_link or
         self.mouse.link_point == null or
         (self.mouse.link_point != null and !self.mouse.link_point.?.eql(pos_vp))) and
         (self.io.terminal.flags.mouse_event == .none or
-            (self.mouse.mods.shift and !self.mouseShiftCapture(false))))
+            (self.mouse.mods.ctrlOrSuper() or
+                (self.mouse.mods.shift and !self.mouseShiftCapture(false)))))
     {
         // If we were previously over a link, we always update. We do this so that if the text
         // changed underneath us, even if the mouse didn't move, we update the URL hints and state
